@@ -1,6 +1,6 @@
 .venv
 keys/
-static/
+static/media/
 *.db
 .env
 .git

@@ -30,6 +30,22 @@ def compute_conv_key(roomid: Optional[str], from_user: Optional[str], to_list: l
     return "dm:" + "|".join(participants)
 
 
+def extract_searchable_content(raw_json: Optional[dict]) -> Optional[str]:
+    """The subset of a message that's meaningful to substring-search on."""
+    data = raw_json or {}
+    msgtype = data.get("msgtype")
+    if msgtype == "text":
+        return data.get("text", {}).get("content") or None
+    if msgtype == "file":
+        return data.get("file", {}).get("filename") or None
+    if msgtype == "link":
+        link = data.get("link", {})
+        parts = [link.get("title", ""), link.get("description", "")]
+        joined = " ".join(p for p in parts if p)
+        return joined or None
+    return None
+
+
 def _preview(raw_json: Optional[dict]) -> str:
     data = raw_json or {}
     msgtype = data.get("msgtype")
@@ -95,6 +111,41 @@ def get_conversation_messages_page(
         .offset(offset)
         .limit(limit)
     )
+    return session.exec(stmt).all()
+
+
+def _search_conditions(keyword: Optional[str], start_ms: Optional[int], end_ms: Optional[int]) -> list:
+    conditions = []
+    if keyword:
+        conditions.append(ArchivedMessage.content.like(f"%{keyword}%"))
+    if start_ms is not None:
+        conditions.append(ArchivedMessage.msgtime >= start_ms)
+    if end_ms is not None:
+        conditions.append(ArchivedMessage.msgtime <= end_ms)
+    return conditions
+
+
+def count_search_results(
+    session: Session, keyword: Optional[str], start_ms: Optional[int], end_ms: Optional[int]
+) -> int:
+    stmt = select(func.count()).select_from(ArchivedMessage)
+    for cond in _search_conditions(keyword, start_ms, end_ms):
+        stmt = stmt.where(cond)
+    return session.exec(stmt).one()
+
+
+def search_messages_page(
+    session: Session,
+    keyword: Optional[str],
+    start_ms: Optional[int],
+    end_ms: Optional[int],
+    offset: int,
+    limit: int,
+) -> list[ArchivedMessage]:
+    stmt = select(ArchivedMessage)
+    for cond in _search_conditions(keyword, start_ms, end_ms):
+        stmt = stmt.where(cond)
+    stmt = stmt.order_by(ArchivedMessage.seq.desc()).offset(offset).limit(limit)
     return session.exec(stmt).all()
 
 

@@ -1,18 +1,6 @@
 {% extends "base.html" %}
 {% block title %}会话列表{% endblock %}
-{% block extra_style %}
-  .room-list { list-style: none; margin: 0; padding: 0; }
-  .room-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #eee; text-decoration: none; color: inherit; }
-  .room-item:hover { background: #f7f7f7; }
-  .room-name { font-weight: 500; }
-  .room-preview { color: #888; font-size: 13px; margin-top: 4px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .room-meta { text-align: right; color: #aaa; font-size: 12px; white-space: nowrap; padding-left: 12px; }
-  .badge { display: inline-block; background: #ddd; border-radius: 8px; padding: 0 6px; font-size: 11px; margin-left: 6px; }
-  .empty { padding: 32px 16px; color: #999; text-align: center; }
-  .pagination { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 16px; color: #666; font-size: 14px; }
-  .pagination a { color: #07c160; text-decoration: none; }
-  .pagination .disabled { color: #ccc; }
-{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/css/rooms.css">{% endblock %}
 {% block content %}
 <ul class="room-list">
 {% for c in conversations %}

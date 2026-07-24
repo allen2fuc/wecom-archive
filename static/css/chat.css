@@ -1,0 +1,35 @@
+/* This page's pagination sits above the messages with a divider, unlike
+   the bottom-of-list pagination on rooms/search - override the shared rule. */
+.pagination { padding: 12px; border-bottom: 1px solid #eee; }
+
+.chat { padding: 16px; }
+
+.msg { margin-bottom: 16px; }
+.msg .meta { font-size: 12px; color: #999; margin-bottom: 4px; }
+
+.bubble {
+  display: inline-block;
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 8px 12px;
+  max-width: 70%;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.msg.text .bubble { background: #95ec69; }
+
+.msg.system { text-align: center; }
+.msg.system .bubble {
+  background: transparent;
+  border: none;
+  color: #999;
+  font-size: 12px;
+  display: inline;
+  padding: 2px 8px;
+}
+
+img.media, video.media { max-width: 240px; border-radius: 6px; display: block; }
+audio.media { display: block; }
+
+.file-link { text-decoration: none; color: inherit; }

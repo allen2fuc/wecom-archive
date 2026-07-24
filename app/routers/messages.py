@@ -6,6 +6,7 @@ from sqlmodel import Session, select
 from app.archive import run_sync
 from app.db import get_session
 from app.models import ArchivedMessage, SyncState
+from app.retention import cleanup_old_messages
 import logging
 import time
 router = APIRouter()
@@ -58,3 +59,12 @@ def get_message(seq: int, session: Session = Depends(get_session)):
 def status(session: Session = Depends(get_session)):
     state = session.get(SyncState, 1)
     return {"last_seq": state.last_seq if state else 0}
+
+
+@router.post("/cleanup")
+def cleanup(days: int = Query(..., gt=0), session: Session = Depends(get_session)):
+    try:
+        return cleanup_old_messages(session, days)
+    except Exception as e:
+        logger.error(f"Cleanup failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

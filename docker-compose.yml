@@ -11,4 +11,4 @@ services:
     volumes:
       - ./wecom_archive.db:/app/wecom_archive.db
       - ./keys:/app/keys:ro
-      - ./static:/app/static
+      - ./static/media:/app/static/media

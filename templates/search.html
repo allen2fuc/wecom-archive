@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}搜索{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/css/search.css">{% endblock %}
+{% block content %}
+<form class="search-form" method="get" action="/ui/search">
+  <input type="text" name="q" placeholder="关键字（文字消息/文件名/链接标题）" value="{{ q }}">
+  <input type="datetime-local" name="start" value="{{ start }}">
+  <input type="datetime-local" name="end" value="{{ end }}">
+  <button type="submit">搜索</button>
+</form>
+
+{% if has_query %}
+  <div class="result-count">共找到 {{ total }} 条结果</div>
+  <ul class="result-list">
+  {% for r in results %}
+    <li>
+      <a class="result-item" href="/ui/chat/{{ r.conv_key | urlencode }}">
+        <div class="result-meta">{{ r.from_user }} · {{ r.time_str }}</div>
+        <div class="result-text">
+          {% if r.display.kind == "text" %}{{ r.display.text }}
+          {% elif r.display.kind == "file" %}📎 {{ r.display.filename }}
+          {% elif r.display.kind == "link" %}🔗 {{ r.display.title }} - {{ r.display.desc }}
+          {% else %}[{{ r.msgtype }}]{% endif %}
+        </div>
+      </a>
+    </li>
+  {% else %}
+    <li class="empty">没有匹配的结果</li>
+  {% endfor %}
+  </ul>
+  {% if total_pages > 1 %}
+  <div class="pagination">
+    {% if page > 1 %}<a href="/ui/search?q={{ q | urlencode }}&start={{ start | urlencode }}&end={{ end | urlencode }}&page={{ page - 1 }}">← 上一页</a>{% else %}<span class="disabled">← 上一页</span>{% endif %}
+    <span>第 {{ page }} / {{ total_pages }} 页</span>
+    {% if page < total_pages %}<a href="/ui/search?q={{ q | urlencode }}&start={{ start | urlencode }}&end={{ end | urlencode }}&page={{ page + 1 }}">下一页 →</a>{% else %}<span class="disabled">下一页 →</span>{% endif %}
+  </div>
+  {% endif %}
+{% else %}
+  <p class="empty">输入关键字或时间范围开始搜索</p>
+{% endif %}
+{% endblock %}

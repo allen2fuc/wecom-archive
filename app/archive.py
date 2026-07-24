@@ -5,7 +5,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 from sqlmodel import Session
 
-from app.chat_view import compute_conv_key
+from app.chat_view import compute_conv_key, extract_searchable_content
 from app.config import settings
 from app.models import ArchivedMessage, SyncState
 from app.wecom_sdk import WeComFinanceSDK
@@ -63,6 +63,7 @@ def _process_message(sdk: WeComFinanceSDK, private_key, session: Session, item: 
             msgtime=msg.get("msgtime"),
             msgtype=msg.get("msgtype"),
             raw_json=msg,
+            content=extract_searchable_content(msg),
         )
     )
     session.commit()
