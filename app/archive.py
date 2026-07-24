@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -9,6 +10,8 @@ from app.chat_view import compute_conv_key, extract_searchable_content
 from app.config import settings
 from app.models import ArchivedMessage, SyncState
 from app.wecom_sdk import WeComFinanceSDK
+
+logger = logging.getLogger(__name__)
 
 MEDIA_EXT = {"image": "jpg", "voice": "amr", "video": "mp4", "file": "bin"}
 
@@ -51,7 +54,10 @@ def _process_message(sdk: WeComFinanceSDK, private_key, session: Session, item: 
     to_list = msg.get("tolist", [])
     roomid = msg.get("roomid")
 
-    session.add(
+    # merge (not add) so a retry after a partial failure - e.g. the media
+    # download below raising before the seq cursor gets saved - overwrites
+    # the existing row instead of hitting a UNIQUE constraint on seq.
+    session.merge(
         ArchivedMessage(
             seq=seq,
             msgid=msg.get("msgid"),
@@ -73,7 +79,14 @@ def _process_message(sdk: WeComFinanceSDK, private_key, session: Session, item: 
         sdkfileid = msg.get(msgtype, {}).get("sdkfileid")
         if sdkfileid:
             save_path = settings.media_dir / f"{seq}_{msg.get('msgid')}.{MEDIA_EXT[msgtype]}"
-            sdk.get_media_data(sdkfileid, save_path, settings.timeout_sec)
+            try:
+                sdk.get_media_data(sdkfileid, save_path, settings.timeout_sec)
+            except Exception:
+                # Don't let a media download failure block the seq cursor
+                # from advancing - the message metadata is already saved,
+                # and this exact file can't be retried without redoing the
+                # whole message (sdkfileid tokens expire), so log and move on.
+                logger.exception(f"GetMediaData failed for seq={seq}, sdkfileid={sdkfileid}")
 
 
 def run_sync(session: Session, sdk: WeComFinanceSDK) -> dict:
