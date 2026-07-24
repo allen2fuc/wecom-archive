@@ -1,0 +1,9 @@
+.venv
+keys/
+static/
+*.db
+.env
+.git
+server.log
+__pycache__/
+**/__pycache__/

@@ -1,0 +1,96 @@
+import base64
+import json
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import padding
+from sqlmodel import Session
+
+from app.config import settings
+from app.models import ArchivedMessage, SyncState
+from app.wecom_sdk import WeComFinanceSDK
+
+MEDIA_EXT = {"image": "jpg", "voice": "amr", "video": "mp4", "file": "bin"}
+
+
+def _load_private_key():
+    with open(settings.private_key_path, "rb") as f:
+        return serialization.load_pem_private_key(f.read(), password=None)
+
+
+def _rsa_decrypt_key(private_key, encrypt_random_key_b64: str) -> bytes:
+    # Each message ships its own AES key, RSA-encrypted with the public key
+    # uploaded to the WeCom admin console. It must be decrypted per-message -
+    # keys are not reusable across messages.
+    encrypted = base64.b64decode(encrypt_random_key_b64)
+    return private_key.decrypt(encrypted, padding.PKCS1v15())
+
+
+def _get_last_seq(session: Session) -> int:
+    state = session.get(SyncState, 1)
+    return state.last_seq if state else 0
+
+
+def _save_last_seq(session: Session, seq: int) -> None:
+    state = session.get(SyncState, 1)
+    if state is None:
+        state = SyncState(id=1, last_seq=seq)
+    else:
+        state.last_seq = seq
+    session.add(state)
+    session.commit()
+
+
+def _process_message(sdk: WeComFinanceSDK, private_key, session: Session, item: dict) -> None:
+    seq = item["seq"]
+    aes_key = _rsa_decrypt_key(private_key, item["encrypt_random_key"])
+    plain = sdk.decrypt_data(aes_key, item["encrypt_chat_msg"])
+    msg = json.loads(plain)
+
+    session.add(
+        ArchivedMessage(
+            seq=seq,
+            msgid=msg.get("msgid"),
+            action=msg.get("action"),
+            from_user=msg.get("from"),
+            to_list=msg.get("tolist", []),
+            roomid=msg.get("roomid"),
+            msgtime=msg.get("msgtime"),
+            msgtype=msg.get("msgtype"),
+            raw_json=msg,
+        )
+    )
+    session.commit()
+
+    msgtype = msg.get("msgtype")
+    if msgtype in MEDIA_EXT:
+        sdkfileid = msg.get(msgtype, {}).get("sdkfileid")
+        if sdkfileid:
+            save_path = settings.media_dir / f"{seq}_{msg.get('msgid')}.{MEDIA_EXT[msgtype]}"
+            sdk.get_media_data(sdkfileid, save_path, settings.timeout_sec)
+
+
+def run_sync(session: Session) -> dict:
+    """Pull new messages from the last saved seq cursor until caught up."""
+    sdk = WeComFinanceSDK(settings.so_path, settings.corpid, settings.secret)
+    private_key = _load_private_key()
+    total = 0
+    try:
+        while True:
+            seq = _get_last_seq(session)
+            raw = sdk.get_chat_data(seq, settings.pull_limit, settings.timeout_sec)
+            resp = json.loads(raw)
+            if resp.get("errcode") != 0:
+                raise RuntimeError(f"GetChatData error: {resp}")
+
+            chatdata = resp.get("chatdata", [])
+            for item in chatdata:
+                _process_message(sdk, private_key, session, item)
+                _save_last_seq(session, item["seq"])
+            total += len(chatdata)
+
+            if len(chatdata) < settings.pull_limit:
+                break
+    finally:
+        sdk.close()
+
+    return {"pulled": total, "last_seq": _get_last_seq(session)}

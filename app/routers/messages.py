@@ -1,0 +1,49 @@
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlmodel import Session, select
+
+from app.archive import run_sync
+from app.db import get_session
+from app.models import ArchivedMessage, SyncState
+
+router = APIRouter()
+
+
+@router.post("/sync")
+def sync(session: Session = Depends(get_session)):
+    try:
+        return run_sync(session)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/messages", response_model=list[ArchivedMessage])
+def list_messages(
+    session: Session = Depends(get_session),
+    limit: int = Query(50, le=500),
+    offset: int = 0,
+    roomid: Optional[str] = None,
+    from_user: Optional[str] = None,
+):
+    stmt = select(ArchivedMessage)
+    if roomid:
+        stmt = stmt.where(ArchivedMessage.roomid == roomid)
+    if from_user:
+        stmt = stmt.where(ArchivedMessage.from_user == from_user)
+    stmt = stmt.order_by(ArchivedMessage.seq.desc()).offset(offset).limit(limit)
+    return session.exec(stmt).all()
+
+
+@router.get("/messages/{seq}", response_model=ArchivedMessage)
+def get_message(seq: int, session: Session = Depends(get_session)):
+    msg = session.get(ArchivedMessage, seq)
+    if not msg:
+        raise HTTPException(status_code=404, detail="not found")
+    return msg
+
+
+@router.get("/status")
+def status(session: Session = Depends(get_session)):
+    state = session.get(SyncState, 1)
+    return {"last_seq": state.last_seq if state else 0}

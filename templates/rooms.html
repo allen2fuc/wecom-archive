@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}会话列表{% endblock %}
+{% block extra_style %}
+  .room-list { list-style: none; margin: 0; padding: 0; }
+  .room-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #eee; text-decoration: none; color: inherit; }
+  .room-item:hover { background: #f7f7f7; }
+  .room-name { font-weight: 500; }
+  .room-preview { color: #888; font-size: 13px; margin-top: 4px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .room-meta { text-align: right; color: #aaa; font-size: 12px; white-space: nowrap; padding-left: 12px; }
+  .badge { display: inline-block; background: #ddd; border-radius: 8px; padding: 0 6px; font-size: 11px; margin-left: 6px; }
+  .empty { padding: 32px 16px; color: #999; text-align: center; }
+{% endblock %}
+{% block content %}
+<ul class="room-list">
+{% for c in conversations %}
+  <li>
+    <a class="room-item" href="/ui/chat/{{ c.key | urlencode }}">
+      <div>
+        <div class="room-name">
+          {% if c.is_room %}群聊 {{ c.roomid[:14] }}…{% else %}私聊 {{ c.key[3:] }}{% endif %}
+          <span class="badge">{{ c.count }}</span>
+        </div>
+        <div class="room-preview">{{ c.last_preview }}</div>
+      </div>
+      <div class="room-meta">{{ c.last_time_str }}</div>
+    </a>
+  </li>
+{% else %}
+  <li class="empty">暂无数据，先调用 POST /sync 拉取会话内容</li>
+{% endfor %}
+</ul>
+{% endblock %}

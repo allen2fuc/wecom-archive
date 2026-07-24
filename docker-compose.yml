@@ -1,0 +1,12 @@
+services:
+  wecom-archive:
+    build: .
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./keys:/app/keys:ro
+      - ./static:/app/static
+      - ./wecom_archive.db:/app/wecom_archive.db
+    restart: unless-stopped
