@@ -5,6 +5,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 from sqlmodel import Session
 
+from app.chat_view import compute_conv_key
 from app.config import settings
 from app.models import ArchivedMessage, SyncState
 from app.wecom_sdk import WeComFinanceSDK
@@ -46,14 +47,19 @@ def _process_message(sdk: WeComFinanceSDK, private_key, session: Session, item: 
     plain = sdk.decrypt_data(aes_key, item["encrypt_chat_msg"])
     msg = json.loads(plain)
 
+    from_user = msg.get("from")
+    to_list = msg.get("tolist", [])
+    roomid = msg.get("roomid")
+
     session.add(
         ArchivedMessage(
             seq=seq,
             msgid=msg.get("msgid"),
             action=msg.get("action"),
-            from_user=msg.get("from"),
-            to_list=msg.get("tolist", []),
-            roomid=msg.get("roomid"),
+            from_user=from_user,
+            to_list=to_list,
+            roomid=roomid,
+            conv_key=compute_conv_key(roomid, from_user, to_list),
             msgtime=msg.get("msgtime"),
             msgtype=msg.get("msgtype"),
             raw_json=msg,
@@ -72,11 +78,10 @@ def _process_message(sdk: WeComFinanceSDK, private_key, session: Session, item: 
 def run_sync(session: Session, sdk: WeComFinanceSDK) -> dict:
     """Pull new messages from the last saved seq cursor until caught up.
 
-    `sdk` must be the single long-lived instance created at app startup, not
-    a fresh one per call - the vendored .so statically links libstdc++, and
-    repeated ctypes.CDLL()/dlopen() of it from FastAPI's request threadpool
-    re-triggers its C++ static initializers concurrently, corrupting the
-    heap (crashes inside std::locale::_Impl::_M_install_facet -> free()).
+    `sdk` must be the single long-lived instance created at app startup (see
+    app/wecom_sdk.py's module docstring for why: greenlet must not be
+    imported before the .so is first loaded, and the vendor also documents
+    the sdk instance itself as unsafe for concurrent calls).
     """
     private_key = _load_private_key()
     total = 0

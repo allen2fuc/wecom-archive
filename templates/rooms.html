@@ -9,6 +9,9 @@
   .room-meta { text-align: right; color: #aaa; font-size: 12px; white-space: nowrap; padding-left: 12px; }
   .badge { display: inline-block; background: #ddd; border-radius: 8px; padding: 0 6px; font-size: 11px; margin-left: 6px; }
   .empty { padding: 32px 16px; color: #999; text-align: center; }
+  .pagination { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 16px; color: #666; font-size: 14px; }
+  .pagination a { color: #07c160; text-decoration: none; }
+  .pagination .disabled { color: #ccc; }
 {% endblock %}
 {% block content %}
 <ul class="room-list">
@@ -29,4 +32,11 @@
   <li class="empty">暂无数据，先调用 POST /sync 拉取会话内容</li>
 {% endfor %}
 </ul>
+{% if total_pages > 1 %}
+<div class="pagination">
+  {% if page > 1 %}<a href="/ui?page={{ page - 1 }}">← 上一页</a>{% else %}<span class="disabled">← 上一页</span>{% endif %}
+  <span>第 {{ page }} / {{ total_pages }} 页</span>
+  {% if page < total_pages %}<a href="/ui?page={{ page + 1 }}">下一页 →</a>{% else %}<span class="disabled">下一页 →</span>{% endif %}
+</div>
+{% endif %}
 {% endblock %}

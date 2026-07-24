@@ -13,6 +13,7 @@ class ArchivedMessage(SQLModel, table=True):
     from_user: Annotated[Optional[str], Field(default=None, sa_column=Column(String, nullable=True, comment="发送者用户ID"))]
     to_list: Annotated[list[str], Field(default_factory=list, sa_column=Column(JSON, nullable=True, comment="接收者列表"))]
     roomid: Annotated[Optional[str], Field(default=None, sa_column=Column(String, nullable=True, comment="聊天室ID"))]
+    conv_key: Annotated[Optional[str], Field(default=None, sa_column=Column(String, index=True, nullable=True, comment="会话分组key，群聊=roomid，私聊=参与者拼接"))]
     msgtime: Annotated[Optional[int], Field(default=None, sa_column=Column(Integer, nullable=True, comment="消息时间"))]
     msgtype: Annotated[Optional[str], Field(default=None, sa_column=Column(String, nullable=True, comment="消息类型"))]
     raw_json: Annotated[Optional[dict], Field(default=None, sa_column=Column(JSON, nullable=True, comment="原始消息JSON"))]

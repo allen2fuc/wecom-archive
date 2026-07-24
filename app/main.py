@@ -1,13 +1,24 @@
 import threading
-from contextlib import asynccontextmanager
-
-from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.db import init_db
-from app.routers import messages, ui
-from app.wecom_sdk import WeComFinanceSDK
+from app.wecom_sdk import WeComFinanceSDK, preload_library
+
+# Must happen before importing anything below that pulls in SQLAlchemy/
+# SQLModel (which imports greenlet). The vendored .so statically links
+# libstdc++ and runs C++ static initializers on dlopen(); if greenlet has
+# already been imported by then, those initializers corrupt the heap and
+# crash (SIGSEGV inside std::locale::_Impl::_M_install_facet -> free()).
+# Confirmed by bisecting imports and inspecting the crash core dump with gdb.
+# Do not let a formatter/isort reorder these imports.
+preload_library(settings.so_path)
+
+from contextlib import asynccontextmanager  # noqa: E402
+
+from fastapi import FastAPI  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from app.db import init_db  # noqa: E402
+from app.routers import messages, ui  # noqa: E402
 
 
 @asynccontextmanager
@@ -15,12 +26,10 @@ async def lifespan(app: FastAPI):
     init_db()
     settings.media_dir.mkdir(parents=True, exist_ok=True)
 
-    # Load the vendored .so exactly once here, at startup, in a single-threaded
-    # context. Its statically-linked libstdc++ runs C++ static initializers on
-    # every dlopen(); reloading it per-request from FastAPI's threadpool
-    # crashes (SIGABRT inside std::locale::_Impl::_M_install_facet -> free()).
-    # The vendor also documents the sdk instance itself as not safe for
-    # concurrent use, so sdk_lock serializes calls across requests.
+    # One shared sdk instance for the process lifetime. The vendor docs say
+    # the sdk isn't safe for concurrent calls from multiple threads, so
+    # sdk_lock serializes access across requests (FastAPI runs sync `def`
+    # endpoints in a threadpool).
     app.state.sdk = WeComFinanceSDK(settings.so_path, settings.corpid, settings.secret)
     app.state.sdk_lock = threading.Lock()
     try:

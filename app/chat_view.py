@@ -1,8 +1,15 @@
-"""Groups archived messages into conversations and renders them for the Jinja2 UI."""
+"""Groups archived messages into conversations and renders them for the Jinja2 UI.
 
-from collections import defaultdict
+Conversation grouping happens at write time (see compute_conv_key, used by
+archive.py when inserting a row) and is stored in ArchivedMessage.conv_key,
+so both queries below can group/filter/paginate in SQL instead of loading
+the whole table into Python on every page view.
+"""
+
 from typing import Optional
 
+from sqlalchemy import func
+from sqlalchemy import select as sa_select
 from sqlmodel import Session, select
 
 from app.models import ArchivedMessage
@@ -16,16 +23,15 @@ LABELS = {
 }
 
 
-def conversation_key(msg: ArchivedMessage) -> str:
-    if msg.roomid:
-        return msg.roomid
-    to_list = msg.to_list or []
-    participants = sorted({p for p in [msg.from_user, *to_list] if p})
+def compute_conv_key(roomid: Optional[str], from_user: Optional[str], to_list: list[str]) -> str:
+    if roomid:
+        return roomid
+    participants = sorted({p for p in [from_user, *to_list] if p})
     return "dm:" + "|".join(participants)
 
 
-def _preview(msg: ArchivedMessage) -> str:
-    data = msg.raw_json or {}
+def _preview(raw_json: Optional[dict]) -> str:
+    data = raw_json or {}
     msgtype = data.get("msgtype")
     if msgtype == "text":
         return data.get("text", {}).get("content", "")[:40]
@@ -33,28 +39,63 @@ def _preview(msg: ArchivedMessage) -> str:
     return display_labels.get(msgtype, LABELS.get(msgtype, f"[{msgtype}]"))
 
 
-def list_conversations(session: Session) -> list[dict]:
-    all_messages = session.exec(select(ArchivedMessage)).all()
-    groups: dict[str, list[ArchivedMessage]] = defaultdict(list)
-    for m in all_messages:
-        groups[conversation_key(m)].append(m)
+def count_conversations(session: Session) -> int:
+    return session.exec(
+        select(func.count(func.distinct(ArchivedMessage.conv_key)))
+    ).one()
 
-    conversations = []
-    for key, msgs in groups.items():
-        msgs.sort(key=lambda m: m.seq)
-        last = msgs[-1]
-        conversations.append(
-            {
-                "key": key,
-                "is_room": bool(last.roomid),
-                "roomid": last.roomid,
-                "count": len(msgs),
-                "last_msgtime": last.msgtime,
-                "last_preview": _preview(last),
-            }
-        )
-    conversations.sort(key=lambda c: c["last_msgtime"] or 0, reverse=True)
-    return conversations
+
+def list_conversations_page(session: Session, offset: int, limit: int) -> list[dict]:
+    """One row per conv_key (the most recent message in it), newest first."""
+    row_number = (
+        func.row_number()
+        .over(partition_by=ArchivedMessage.conv_key, order_by=ArchivedMessage.seq.desc())
+        .label("rn")
+    )
+    msg_count = (
+        func.count().over(partition_by=ArchivedMessage.conv_key).label("msg_count")
+    )
+    subq = sa_select(ArchivedMessage, row_number, msg_count).subquery()
+
+    stmt = (
+        sa_select(subq)
+        .where(subq.c.rn == 1)
+        .order_by(subq.c.msgtime.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    rows = session.execute(stmt).all()
+
+    return [
+        {
+            "key": row.conv_key,
+            "is_room": bool(row.roomid),
+            "roomid": row.roomid,
+            "count": row.msg_count,
+            "last_msgtime": row.msgtime,
+            "last_preview": _preview(row.raw_json),
+        }
+        for row in rows
+    ]
+
+
+def count_conversation_messages(session: Session, conv_key: str) -> int:
+    return session.exec(
+        select(func.count()).where(ArchivedMessage.conv_key == conv_key)
+    ).one()
+
+
+def get_conversation_messages_page(
+    session: Session, conv_key: str, offset: int, limit: int
+) -> list[ArchivedMessage]:
+    stmt = (
+        select(ArchivedMessage)
+        .where(ArchivedMessage.conv_key == conv_key)
+        .order_by(ArchivedMessage.seq)
+        .offset(offset)
+        .limit(limit)
+    )
+    return session.exec(stmt).all()
 
 
 def _media_url(seq: int, msgid: Optional[str], msgtype: str) -> Optional[str]:
