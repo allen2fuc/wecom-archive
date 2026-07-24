@@ -69,28 +69,31 @@ def _process_message(sdk: WeComFinanceSDK, private_key, session: Session, item: 
             sdk.get_media_data(sdkfileid, save_path, settings.timeout_sec)
 
 
-def run_sync(session: Session) -> dict:
-    """Pull new messages from the last saved seq cursor until caught up."""
-    sdk = WeComFinanceSDK(settings.so_path, settings.corpid, settings.secret)
+def run_sync(session: Session, sdk: WeComFinanceSDK) -> dict:
+    """Pull new messages from the last saved seq cursor until caught up.
+
+    `sdk` must be the single long-lived instance created at app startup, not
+    a fresh one per call - the vendored .so statically links libstdc++, and
+    repeated ctypes.CDLL()/dlopen() of it from FastAPI's request threadpool
+    re-triggers its C++ static initializers concurrently, corrupting the
+    heap (crashes inside std::locale::_Impl::_M_install_facet -> free()).
+    """
     private_key = _load_private_key()
     total = 0
-    try:
-        while True:
-            seq = _get_last_seq(session)
-            raw = sdk.get_chat_data(seq, settings.pull_limit, settings.timeout_sec)
-            resp = json.loads(raw)
-            if resp.get("errcode") != 0:
-                raise RuntimeError(f"GetChatData error: {resp}")
+    while True:
+        seq = _get_last_seq(session)
+        raw = sdk.get_chat_data(seq, settings.pull_limit, settings.timeout_sec)
+        resp = json.loads(raw)
+        if resp.get("errcode") != 0:
+            raise RuntimeError(f"GetChatData error: {resp}")
 
-            chatdata = resp.get("chatdata", [])
-            for item in chatdata:
-                _process_message(sdk, private_key, session, item)
-                _save_last_seq(session, item["seq"])
-            total += len(chatdata)
+        chatdata = resp.get("chatdata", [])
+        for item in chatdata:
+            _process_message(sdk, private_key, session, item)
+            _save_last_seq(session, item["seq"])
+        total += len(chatdata)
 
-            if len(chatdata) < settings.pull_limit:
-                break
-    finally:
-        sdk.close()
+        if len(chatdata) < settings.pull_limit:
+            break
 
     return {"pulled": total, "last_seq": _get_last_seq(session)}

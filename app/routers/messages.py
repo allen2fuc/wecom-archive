@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlmodel import Session, select
 
 from app.archive import run_sync
@@ -11,9 +11,12 @@ router = APIRouter()
 
 
 @router.post("/sync")
-def sync(session: Session = Depends(get_session)):
+def sync(request: Request, session: Session = Depends(get_session)):
     try:
-        return run_sync(session)
+        # Serialize access to the single shared sdk instance - the vendor
+        # SDK isn't safe for concurrent calls from multiple threads.
+        with request.app.state.sdk_lock:
+            return run_sync(session, request.app.state.sdk)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

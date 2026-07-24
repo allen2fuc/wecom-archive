@@ -1,12 +1,14 @@
 services:
   wecom-archive:
-    build: .
-    env_file:
-      - .env
+    image: registry.cn-hangzhou.aliyuncs.com/allen2fuc/wecom-archive:latest
+    container_name: wecom-archive
+    environment:
+      - WECOM_CORPID=${WECOM_CORPID}
+      - WECOM_SECRET=${WECOM_SECRET}
     ports:
       - "8000:8000"
+    restart: unless-stopped
     volumes:
+      - ./wecom_archive.db:/app/wecom_archive.db
       - ./keys:/app/keys:ro
       - ./static:/app/static
-      - ./wecom_archive.db:/app/wecom_archive.db
-    restart: unless-stopped
