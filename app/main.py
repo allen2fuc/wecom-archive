@@ -19,7 +19,9 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 from app.db import init_db  # noqa: E402
 from app.routers import messages, ui  # noqa: E402
+import logging
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s:%(lineno)d - %(levelname)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
