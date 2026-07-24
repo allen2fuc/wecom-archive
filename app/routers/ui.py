@@ -16,10 +16,12 @@ from app.chat_view import (
     render_message,
     search_messages_page,
 )
+from app.config import settings
 from app.db import get_session
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
+templates.env.globals["ROOT_PATH"] = settings.root_path
 
 ROOMS_PAGE_SIZE = 30
 CHAT_PAGE_SIZE = 50

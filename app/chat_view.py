@@ -12,6 +12,7 @@ from sqlalchemy import func
 from sqlalchemy import select as sa_select
 from sqlmodel import Session, select
 
+from app.config import settings
 from app.models import ArchivedMessage
 
 MEDIA_EXT = {"image": "jpg", "voice": "amr", "video": "mp4", "file": "bin"}
@@ -153,7 +154,7 @@ def _media_url(seq: int, msgid: Optional[str], msgtype: str) -> Optional[str]:
     ext = MEDIA_EXT.get(msgtype)
     if not ext:
         return None
-    return f"/static/media/{seq}_{msgid}.{ext}"
+    return f"{settings.root_path}/static/media/{seq}_{msgid}.{ext}"
 
 
 def render_message(msg: ArchivedMessage) -> dict:

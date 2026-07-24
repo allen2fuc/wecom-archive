@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}聊天记录{% endblock %}
-{% block header_extra %}<a href="/ui" style="font-size:14px;">← 返回列表</a>{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="/static/css/chat.css">{% endblock %}
+{% block header_extra %}<a href="{{ ROOT_PATH }}/ui" style="font-size:14px;">← 返回列表</a>{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ ROOT_PATH }}/static/css/chat.css">{% endblock %}
 {% block content %}
 {% if total_pages > 1 %}
 <div class="pagination">
-  {% if page > 1 %}<a href="/ui/chat/{{ key | urlencode }}?page={{ page - 1 }}">← 更早消息</a>{% else %}<span class="disabled">← 更早消息</span>{% endif %}
+  {% if page > 1 %}<a href="{{ ROOT_PATH }}/ui/chat/{{ key | urlencode }}?page={{ page - 1 }}">← 更早消息</a>{% else %}<span class="disabled">← 更早消息</span>{% endif %}
   <span>第 {{ page }} / {{ total_pages }} 页</span>
-  {% if page < total_pages %}<a href="/ui/chat/{{ key | urlencode }}?page={{ page + 1 }}">更新消息 →</a>{% else %}<span class="disabled">更新消息 →</span>{% endif %}
+  {% if page < total_pages %}<a href="{{ ROOT_PATH }}/ui/chat/{{ key | urlencode }}?page={{ page + 1 }}">更新消息 →</a>{% else %}<span class="disabled">更新消息 →</span>{% endif %}
 </div>
 {% endif %}
 <div class="chat">

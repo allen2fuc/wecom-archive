@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}搜索{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="/static/css/search.css">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ ROOT_PATH }}/static/css/search.css">{% endblock %}
 {% block content %}
-<form class="search-form" method="get" action="/ui/search">
+<form class="search-form" method="get" action="{{ ROOT_PATH }}/ui/search">
   <input type="text" name="q" placeholder="关键字（文字消息/文件名/链接标题）" value="{{ q }}">
   <input type="datetime-local" name="start" value="{{ start }}">
   <input type="datetime-local" name="end" value="{{ end }}">
@@ -14,7 +14,7 @@
   <ul class="result-list">
   {% for r in results %}
     <li>
-      <a class="result-item" href="/ui/chat/{{ r.conv_key | urlencode }}">
+      <a class="result-item" href="{{ ROOT_PATH }}/ui/chat/{{ r.conv_key | urlencode }}">
         <div class="result-meta">{{ r.from_user }} · {{ r.time_str }}</div>
         <div class="result-text">
           {% if r.display.kind == "text" %}{{ r.display.text }}
@@ -30,9 +30,9 @@
   </ul>
   {% if total_pages > 1 %}
   <div class="pagination">
-    {% if page > 1 %}<a href="/ui/search?q={{ q | urlencode }}&start={{ start | urlencode }}&end={{ end | urlencode }}&page={{ page - 1 }}">← 上一页</a>{% else %}<span class="disabled">← 上一页</span>{% endif %}
+    {% if page > 1 %}<a href="{{ ROOT_PATH }}/ui/search?q={{ q | urlencode }}&start={{ start | urlencode }}&end={{ end | urlencode }}&page={{ page - 1 }}">← 上一页</a>{% else %}<span class="disabled">← 上一页</span>{% endif %}
     <span>第 {{ page }} / {{ total_pages }} 页</span>
-    {% if page < total_pages %}<a href="/ui/search?q={{ q | urlencode }}&start={{ start | urlencode }}&end={{ end | urlencode }}&page={{ page + 1 }}">下一页 →</a>{% else %}<span class="disabled">下一页 →</span>{% endif %}
+    {% if page < total_pages %}<a href="{{ ROOT_PATH }}/ui/search?q={{ q | urlencode }}&start={{ start | urlencode }}&end={{ end | urlencode }}&page={{ page + 1 }}">下一页 →</a>{% else %}<span class="disabled">下一页 →</span>{% endif %}
   </div>
   {% endif %}
 {% else %}

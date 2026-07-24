@@ -41,11 +41,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="WeCom Chat Archive", lifespan=lifespan)
-app.include_router(messages.router, prefix="/api", tags=["messages"])
-app.include_router(ui.router, tags=["ui"])
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.include_router(messages.router, prefix=f"{settings.root_path}/api", tags=["messages"])
+app.include_router(ui.router, prefix=settings.root_path, tags=["ui"])
+app.mount(f"{settings.root_path}/static", StaticFiles(directory="static"), name="static")
 
 
-@app.get("/health")
+@app.get(f"{settings.root_path}/health")
 def health():
     return {"status": "ok"}

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}会话列表{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="/static/css/rooms.css">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ ROOT_PATH }}/static/css/rooms.css">{% endblock %}
 {% block content %}
 <ul class="room-list">
 {% for c in conversations %}
   <li>
-    <a class="room-item" href="/ui/chat/{{ c.key | urlencode }}">
+    <a class="room-item" href="{{ ROOT_PATH }}/ui/chat/{{ c.key | urlencode }}">
       <div>
         <div class="room-name">
           {% if c.is_room %}群聊 {{ c.roomid[:14] }}…{% else %}私聊 {{ c.key[3:] }}{% endif %}
@@ -22,9 +22,9 @@
 </ul>
 {% if total_pages > 1 %}
 <div class="pagination">
-  {% if page > 1 %}<a href="/ui?page={{ page - 1 }}">← 上一页</a>{% else %}<span class="disabled">← 上一页</span>{% endif %}
+  {% if page > 1 %}<a href="{{ ROOT_PATH }}/ui?page={{ page - 1 }}">← 上一页</a>{% else %}<span class="disabled">← 上一页</span>{% endif %}
   <span>第 {{ page }} / {{ total_pages }} 页</span>
-  {% if page < total_pages %}<a href="/ui?page={{ page + 1 }}">下一页 →</a>{% else %}<span class="disabled">下一页 →</span>{% endif %}
+  {% if page < total_pages %}<a href="{{ ROOT_PATH }}/ui?page={{ page + 1 }}">下一页 →</a>{% else %}<span class="disabled">下一页 →</span>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

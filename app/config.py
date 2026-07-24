@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     so_path: Path = Path("sdk") / "C_sdk" / "libWeWorkFinanceSdk_C.so"
     database_url: str = "sqlite:///wecom_archive.db"
     media_dir: Path = Path("static") / "media"
+    root_path: str = "/wecom-archive"
     pull_limit: int = 1000
     timeout_sec: int = 10
 

@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}会话内容存档{% endblock %}</title>
-<link rel="stylesheet" href="/static/css/base.css">
+<link rel="stylesheet" href="{{ ROOT_PATH }}/static/css/base.css">
 {% block extra_css %}{% endblock %}
 </head>
 <body>
 <header>
-  <a href="/ui">会话内容存档</a>
+  <a href="{{ ROOT_PATH }}/ui">会话内容存档</a>
   <div style="display:flex; align-items:center; gap:16px;">
-    <a href="/ui/search" style="font-size:14px;">搜索</a>
+    <a href="{{ ROOT_PATH }}/ui/search" style="font-size:14px;">搜索</a>
     {% block header_extra %}{% endblock %}
   </div>
 </header>
